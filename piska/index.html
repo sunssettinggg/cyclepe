@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#f7d9e5">
+<title>Лунный дневник</title>
+<style>
+  :root {
+    --bg: #fbeef4;
+    --bg2: #f6dbe7;
+    --surface: rgba(255,255,255,.72);
+    --ink: #3a1f2e;
+    --muted: #9a7d8c;
+    --accent: #e0557e;
+    --accent-soft: #f9c9d9;
+    --accent2: #c99a3b;
+    --track: rgba(58,31,46,.08);
+    --shadow: 0 10px 40px rgba(120,40,80,.12);
+    --serif: Georgia, "Times New Roman", serif;
+    --ease: cubic-bezier(.2,.8,.2,1);
+  }
+  body.theme-black {
+    --bg: #141016; --bg2: #1d1620; --surface: rgba(38,30,42,.7); --ink: #f3e9ef; --muted: #9b8a96;
+    --accent: #ff6b98; --accent-soft: #3d2a38; --accent2: #e9b96a; --track: rgba(255,255,255,.08);
+    --shadow: 0 12px 40px rgba(0,0,0,.45);
+  }
+  body.theme-white {
+    --bg: #fbfaf8; --bg2: #f1efeb; --surface: rgba(255,255,255,.85); --ink: #1d1b19; --muted: #8a847d;
+    --accent: #1d1b19; --accent-soft: #e8e4de; --accent2: #b0814a; --track: rgba(0,0,0,.07);
+    --shadow: 0 8px 30px rgba(0,0,0,.06);
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; }
+  body {
+    font-family: -apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    color: var(--ink);
+    min-height: 100vh;
+    background:
+      radial-gradient(900px 500px at 10% -10%, var(--accent-soft), transparent 60%),
+      radial-gradient(700px 500px at 110% 10%, var(--bg2), transparent 60%),
+      var(--bg);
+    background-attachment: fixed;
+    transition: background-color .5s, color .5s;
+    overflow-x: hidden;
+  }
+  .app { max-width: 480px; margin: 0 auto; padding: 22px 18px 130px; }
+
+  /* ---------- приветствие ---------- */
+  #intro {
+    position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; padding: 24px; cursor: pointer;
+    background: radial-gradient(circle at 50% 35%, var(--accent-soft), var(--bg) 70%);
+    transition: opacity .9s var(--ease), filter .9s var(--ease);
+  }
+  #intro.gone { opacity: 0; filter: blur(12px); pointer-events: none; }
+  #introRing { width: 120px; height: 120px; margin-bottom: 26px; }
+  #introRing circle { fill: none; stroke-width: 2.5; stroke-linecap: round; }
+  #introRing .bg { stroke: var(--track); }
+  #introRing .fg { stroke: var(--accent); stroke-dasharray: 340; stroke-dashoffset: 340;
+    animation: drawRing 1.6s var(--ease) .2s forwards; transform: rotate(-90deg); transform-origin: 60px 60px; }
+  @keyframes drawRing { to { stroke-dashoffset: 0; } }
+  #introRing .moon { fill: var(--accent2); opacity: 0; transform-origin: 60px 60px;
+    animation: pop .6s var(--ease) 1.5s forwards; }
+  @keyframes pop { from { opacity: 0; transform: scale(.2); } to { opacity: 1; transform: scale(1); } }
+  .intro-text {
+    font-family: var(--serif); font-style: italic; font-size: clamp(30px, 8.5vw, 48px);
+    text-align: center; line-height: 1.2;
+  }
+  .ch {
+    display: inline-block; color: var(--ink); opacity: 0; transform: translateY(30px) rotate(6deg);
+    filter: blur(8px); animation: chIn .9s var(--ease) forwards;
+  }
+  @keyframes chIn { to { opacity: 1; transform: none; filter: none; } }
+  .intro-sub { margin-top: 14px; font-size: 13px; letter-spacing: 3px; text-transform: uppercase;
+    color: var(--muted); opacity: 0; animation: fadeUp 1s var(--ease) 2s forwards; }
+
+  /* ---------- общие анимации ---------- */
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  .rise { opacity: 0; animation: fadeUp .8s var(--ease) forwards; }
+  .d1 { animation-delay: .1s; } .d2 { animation-delay: .2s; } .d3 { animation-delay: .3s; }
+  .d4 { animation-delay: .4s; } .d5 { animation-delay: .5s; }
+
+  /* ---------- шапка ---------- */
+  header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+  .title { font-family: var(--serif); font-style: italic; font-size: 28px; color: var(--ink); }
+  .title span { color: var(--accent); }
+  .date-pill { font-size: 13px; color: var(--muted); letter-spacing: .4px; }
+
+  /* ---------- неделя ---------- */
+  .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 14px 0 6px; }
+  .wcol { text-align: center; }
+  .wd { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  .wd.wtoday { color: var(--ink); font-weight: 700; }
+  .dn {
+    position: relative; width: 40px; height: 40px; margin: 6px auto 0; border-radius: 14px;
+    display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600;
+    transition: transform .3s var(--ease), background .3s;
+  }
+  .dn:active { transform: scale(.9); }
+  .dn.today { background: var(--ink); color: var(--bg); box-shadow: var(--shadow); }
+  .dn.period { background: var(--accent); color: #fff; }
+  .dn.predicted { border: 1.5px dashed var(--accent); }
+  .dn.outside { opacity: .35; }
+  .dn.fertile::after {
+    content: ""; position: absolute; bottom: 4px; width: 4px; height: 4px; border-radius: 50%;
+    background: var(--accent2);
+  }
+  .dn.period.fertile::after, .dn.today.fertile::after { background: var(--accent2); }
+
+  /* ---------- кольцо ---------- */
+  .hero { display: flex; flex-direction: column; align-items: center; padding: 18px 0 10px; }
+  .ring-wrap { position: relative; width: 240px; height: 240px; }
+  .ring-wrap svg { width: 100%; height: 100%; overflow: visible; }
+  .ring-track { fill: none; stroke: var(--track); stroke-width: 14; }
+  .ring-fg { fill: none; stroke: url(#grad); stroke-width: 14; stroke-linecap: round;
+    transition: stroke-dashoffset 1.6s var(--ease); }
+  .ring-tip { transition: transform 1.6s var(--ease); transform-origin: 120px 120px; }
+  .ring-center { position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; }
+  .big { font-family: var(--serif); font-size: 74px; line-height: 1; font-weight: 400; }
+  .unit { font-size: 15px; color: var(--muted); margin-top: 6px; }
+  .hero-label { font-family: var(--serif); font-style: italic; font-size: 17px; margin-bottom: 4px; color: var(--muted); }
+  .chip {
+    margin-top: 6px; display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px;
+    border-radius: 999px; background: var(--surface); box-shadow: var(--shadow);
+    font-size: 14px; backdrop-filter: blur(10px);
+  }
+  .chip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent2); animation: pulse 2s infinite; }
+  .chip b { font-weight: 700; }
+  @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(201,154,59,.5); } 50% { box-shadow: 0 0 0 7px rgba(201,154,59,0); } }
+
+  /* ---------- действия ---------- */
+  .actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 18px 0 6px; }
+  .action {
+    border: 0; border-radius: 22px; padding: 14px 8px 12px; background: var(--surface);
+    color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; position: relative; overflow: hidden;
+    box-shadow: var(--shadow); backdrop-filter: blur(10px);
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    transition: transform .25s var(--ease);
+  }
+  .action:active { transform: scale(.95); }
+  .action svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8;
+    stroke-linecap: round; stroke-linejoin: round; transition: transform .5s var(--ease); }
+  .action:hover svg { transform: rotate(-8deg) scale(1.1); }
+  .action.primary { background: var(--accent); color: #fff; }
+  .ripple { position: absolute; border-radius: 50%; background: rgba(255,255,255,.45);
+    transform: scale(0); animation: ripple .6s var(--ease) forwards; pointer-events: none; }
+  @keyframes ripple { to { transform: scale(4); opacity: 0; } }
+
+  /* ---------- карточки ---------- */
+  h2 { font-family: var(--serif); font-style: italic; font-weight: 400; font-size: 21px; margin: 30px 4px 12px; }
+  .glass { background: var(--surface); border-radius: 26px; padding: 16px; box-shadow: var(--shadow);
+    backdrop-filter: blur(12px); }
+  .month-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .month-head button { border: 0; background: var(--accent-soft); color: var(--ink); width: 36px; height: 36px;
+    border-radius: 50%; font-size: 18px; cursor: pointer; transition: transform .2s var(--ease); }
+  .month-head button:active { transform: scale(.85); }
+  .month-head span { font-family: var(--serif); font-style: italic; font-size: 17px; text-transform: capitalize; }
+  .month { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+  .month .dn { width: 100%; max-width: 40px; height: 36px; margin: 2px auto; border-radius: 12px; font-size: 14px; }
+  .month.flip { animation: flip .45s var(--ease); }
+  @keyframes flip { from { opacity: 0; transform: translateX(var(--dir, 20px)); } to { opacity: 1; transform: none; } }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 14px; flex-wrap: wrap; justify-content: center; }
+  .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 6px; vertical-align: middle; }
+
+  /* ---------- советы ---------- */
+  .tips { display: grid; gap: 14px; }
+  .tip { position: relative; overflow: hidden; border-radius: 26px; padding: 20px; color: #fff; min-height: 140px;
+    box-shadow: var(--shadow); transition: transform .4s var(--ease); }
+  .tip:hover { transform: translateY(-3px) rotate(-.4deg); }
+  .tip svg.deco { position: absolute; right: -18px; bottom: -18px; width: 120px; height: 120px; opacity: .25; fill: #fff; }
+  .tip:nth-child(1) { background: linear-gradient(135deg, #e0557e, #b8325f); }
+  .tip:nth-child(2) { background: linear-gradient(135deg, #2aa39a, #1c6f69); }
+  .tip:nth-child(3) { background: linear-gradient(135deg, #d9915f, #b0623a); }
+  .tip:nth-child(4) { background: linear-gradient(135deg, #8d7de6, #5a4cb5); }
+  .tip h3 { font-family: var(--serif); font-weight: 400; font-size: 20px; margin: 0 0 8px; position: relative; }
+  .tip p { margin: 0; font-size: 14px; line-height: 1.5; opacity: .95; position: relative; max-width: 85%; }
+
+  /* ---------- свидание (история) ---------- */
+  .stats { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 12px; }
+  .balance { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
+    background: var(--surface); box-shadow: var(--shadow); font-weight: 700; font-size: 18px; }
+  .balance svg, .warm svg { width: 18px; height: 18px; }
+  .balance.bump { animation: bump .4s var(--ease); }
+  @keyframes bump { 50% { transform: scale(1.12); } }
+  .warm { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px;
+    background: var(--surface); box-shadow: var(--shadow); font-size: 14px; }
+  .warm b { font-weight: 700; color: var(--accent); }
+
+  .story { position: relative; border-radius: 28px; overflow: hidden; box-shadow: var(--shadow);
+    background: #1a1426; color: #fff; }
+  .scene { position: relative; height: 340px; overflow: hidden; transition: background 1.4s var(--ease); }
+  .scene.cafe { background: radial-gradient(ellipse at 50% 120%, #ffb468 0%, transparent 60%), linear-gradient(#3b2432, #8a5145); }
+  .scene.embankment { background: radial-gradient(circle at 85% 15%, #ffd58a55 0, transparent 28%), linear-gradient(#162040, #3e3c6e); }
+  .scene.bridge { background: radial-gradient(circle at 50% 0%, #ffdca055 0, transparent 35%), linear-gradient(#0c0d24, #2f2a5e); }
+  .scene.door { background: radial-gradient(circle at 50% 100%, #ffb2a0 0, transparent 50%), linear-gradient(#2a1a3c, #c25d80); }
+  .scene::before { /* гирлянда и окна */
+    content: ""; position: absolute; left: 0; right: 0; top: 26px; height: 8px; opacity: .85;
+    background: radial-gradient(circle, #ffd27a 3px, transparent 4px) 0 0 / 30px 8px repeat-x;
+  }
+  .scene.cafe::before { background: none; }
+  .scene.cafe::after, .scene.embankment::after, .scene.door::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 60px;
+    background: linear-gradient(transparent, rgba(0,0,0,.35));
+  }
+  .lamp { position: absolute; top: 34px; width: 90px; height: 90px; border-radius: 50%;
+    background: radial-gradient(circle, #ffd58acc 0, transparent 65%); animation: lampGlow 4s ease-in-out infinite; }
+  @keyframes lampGlow { 50% { opacity: .6; transform: scale(.94); } }
+  .flake { position: absolute; top: -12px; width: 5px; height: 5px; border-radius: 50%; background: #fff; opacity: .85;
+    animation: snowFall linear infinite; pointer-events: none; }
+  @keyframes snowFall { to { transform: translate3d(10px, 370px, 0); } }
+
+  /* персонажи: суставы (руки, ноги, голова) двигаются отдельно */
+  .char { position: absolute; bottom: 0; width: 130px; height: 240px; opacity: .45; filter: brightness(.75) saturate(.85);
+    transition: left 1.1s var(--ease), bottom .8s var(--ease), opacity .6s, filter .6s; pointer-events: none; z-index: 2; }
+  .char.L { left: calc(50% - 150px); }
+  .char.R { left: calc(50% - 20px); }
+  .char svg { width: 100%; height: 100%; overflow: visible; }
+  .char.on { opacity: 1; filter: none; }
+  .char .bob { animation: breathe 3.4s ease-in-out infinite; }
+  @keyframes breathe { 50% { transform: translateY(-2px); } }
+  .char .head { transform-box: view-box; transform-origin: 65px 108px; }
+  .char.on .head { animation: nod 2.4s ease-in-out infinite; }
+  @keyframes nod { 50% { transform: rotate(-3deg) translateY(-1px); } }
+  .char .arm, .char .leg { transform-box: view-box; }
+  .char .arm-l { transform-origin: 44px 122px; }
+  .char .arm-r { transform-origin: 86px 122px; }
+  .char .leg-l { transform-origin: 56px 184px; }
+  .char .leg-r { transform-origin: 74px 184px; }
+
+  /* позы */
+  .scene.hold .char.L { left: calc(50% - 86px); }     /* держатся за руки */
+  .scene.hold .char.R { left: calc(50% + 86px); }
+  .scene.hold .char.L .arm-r { transform: rotate(-80deg); }
+  .scene.hold .char.R .arm-l { transform: rotate(80deg); }
+
+  .scene.walk .char .bob { animation: walkBob .3s ease-in-out infinite alternate; }
+  @keyframes walkBob { to { transform: translateY(-4px); } }
+  .scene.walk .char .leg-l { animation: legA .6s ease-in-out infinite alternate; }
+  .scene.walk .char .leg-r { animation: legB .6s ease-in-out infinite alternate; }
+  @keyframes legA { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
+  @keyframes legB { from { transform: rotate(16deg); } to { transform: rotate(-16deg); } }
+  .scene.walk .char.L .arm-l, .scene.walk .char.R .arm-r { animation: armSwing .6s ease-in-out infinite alternate; }
+  @keyframes armSwing { from { transform: rotate(-12deg); } to { transform: rotate(12deg); } }
+
+  .scene.sit .char { bottom: -58px; }
+  .scene.sit .char .leg { display: none; }
+
+  .scene.crouch .char.R svg { transform: translateY(40px) scaleY(.84); transform-origin: 50% 100%; transition: transform .8s var(--ease); }
+
+  .scene.wave .char.R .arm-r { animation: wave .7s ease-in-out infinite alternate; transform-origin: 86px 122px; }
+  @keyframes wave { from { transform: rotate(-150deg); } to { transform: rotate(-178deg); } }
+
+  .posts { position: absolute; left: 0; right: 0; top: 150px; height: 40px; opacity: 0; transition: opacity .6s;
+    background: radial-gradient(circle, #ffd58a 3px, transparent 4px) 0 0 / 90px 40px repeat-x; }
+  .scene.walk .posts { opacity: .8; animation: posts 2.2s linear infinite; }
+  @keyframes posts { to { background-position: -90px 0; } }
+  .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 46px; opacity: 0; transition: opacity .6s;
+    background: repeating-linear-gradient(90deg, rgba(255,255,255,.12) 0 40px, transparent 40px 80px); }
+  .scene.walk .ground { opacity: 1; animation: ground 1.2s linear infinite; }
+  @keyframes ground { to { background-position: -80px 0; } }
+
+  .train { position: absolute; bottom: 80px; left: -320px; width: 300px; height: 12px; border-radius: 8px; opacity: 0;
+    background: linear-gradient(90deg, transparent, #ffd27a, #fff3c4 60%, transparent); box-shadow: 0 0 18px #ffd27a; }
+  .scene.passing .train { animation: train 4.5s linear infinite; }
+  @keyframes train { 0% { transform: translateX(0); opacity: 0; } 10%, 90% { opacity: 1; } 100% { transform: translateX(640px); opacity: 0; } }
+
+  .table { position: absolute; left: 50%; bottom: 0; width: 250px; height: 80px; transform: translateX(-50%); z-index: 4;
+    opacity: 0; transition: opacity .6s; pointer-events: none; }
+  .scene.sit .table { opacity: 1; }
+  .table::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 18px; border-radius: 10px;
+    background: linear-gradient(#9a6850, #5e3a2c); box-shadow: 0 6px 14px rgba(0,0,0,.35); }
+  .table::after { content: ""; position: absolute; left: 50%; top: 18px; width: 12px; height: 62px; transform: translateX(-50%); background: #4d2f24; }
+  .cup { position: absolute; top: -12px; width: 26px; height: 18px; border-radius: 0 0 12px 12px; background: #fbf3ea; }
+  .cup.c1 { left: 40px; } .cup.c2 { right: 40px; }
+  .steam { position: absolute; top: -14px; width: 4px; height: 12px; border-radius: 4px; background: rgba(255,255,255,.7);
+    filter: blur(1.5px); opacity: 0; animation: steam 2.4s ease-in-out infinite; }
+  .steam.s1 { left: 8px; } .steam.s2 { left: 14px; animation-delay: 1s; }
+  @keyframes steam { 0% { opacity: 0; transform: translateY(6px); } 40% { opacity: .9; } 100% { opacity: 0; transform: translateY(-22px); } }
+
+  .cat { position: absolute; bottom: 4px; left: calc(50% + 78px); width: 84px; height: 56px; z-index: 3;
+    opacity: 0; transform: translateY(12px) scale(.9); transition: opacity .5s, transform .6s var(--ease); }
+  .scene.cat-on .cat { opacity: 1; transform: none; }
+  .cat .tail { transform-box: view-box; transform-origin: 70px 44px; animation: tail 1.4s ease-in-out infinite alternate; }
+  @keyframes tail { from { transform: rotate(-14deg); } to { transform: rotate(16deg); } }
+  .cat .cat-head { transform-box: view-box; transform-origin: 22px 40px; }
+  .scene.eat .cat .cat-head { animation: eat .5s ease-in-out infinite alternate; }
+  @keyframes eat { to { transform: rotate(8deg) translateY(2px); } }
+
+  .gain { position: absolute; left: 50%; top: 42%; transform: translateX(-50%); font-weight: 800; font-size: 26px;
+    color: #ffd27a; text-shadow: 0 2px 10px rgba(0,0,0,.4); pointer-events: none; animation: gainUp 1.1s var(--ease) forwards; }
+  @keyframes gainUp { from { opacity: 0; transform: translate(-50%, 10px) scale(.7); } 30% { opacity: 1; }
+    to { opacity: 0; transform: translate(-50%, -50px) scale(1.1); } }
+
+  .box { position: relative; padding: 18px 20px 20px; min-height: 270px; background: rgba(12,8,22,.86);
+    backdrop-filter: blur(12px); cursor: pointer; }
+  .loc-tag { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: rgba(255,255,255,.5); margin-bottom: 6px; }
+  .speaker { font-family: var(--serif); font-style: italic; font-size: 18px; color: #ffc2d6; min-height: 24px; margin-bottom: 6px; }
+  .text { font-size: 16px; line-height: 1.55; min-height: 74px; color: #fbf3f7; }
+  .text .cursor { display: inline-block; width: 2px; height: 1em; background: #ffc2d6; margin-left: 2px; vertical-align: -2px; animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .choices { display: grid; gap: 8px; margin-top: 14px; cursor: default; }
+  .choice { border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.06); color: #fff; border-radius: 16px;
+    padding: 12px 14px; text-align: left; font: inherit; font-size: 14px; line-height: 1.35; cursor: pointer;
+    opacity: 0; transform: translateX(-12px); animation: choiceIn .55s var(--ease) forwards;
+    transition: background .25s, transform .25s, border-color .25s; }
+  .choice:hover { background: rgba(255,255,255,.14); border-color: rgba(255,194,214,.5); }
+  .choice:active { transform: scale(.98); }
+  .choice .rew { float: right; margin-left: 10px; color: #ffd27a; font-weight: 700; white-space: nowrap; }
+  @keyframes choiceIn { to { opacity: 1; transform: none; } }
+  .hint-tap { position: absolute; right: 18px; bottom: 12px; font-size: 11px; color: rgba(255,255,255,.4); }
+
+  .progress { height: 3px; background: rgba(255,255,255,.1); }
+  .progress i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ff8fb1, #ffd27a);
+    transition: width .8s var(--ease); }
+
+  .restart { margin-top: 14px; width: 100%; padding: 13px; border: 0; border-radius: 16px; background: var(--accent);
+    color: #fff; font: inherit; font-size: 15px; cursor: pointer; }
+
+  /* ---------- магазин ---------- */
+  .shop { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .shop-item { background: var(--surface); border-radius: 22px; padding: 14px; box-shadow: var(--shadow);
+    text-align: center; backdrop-filter: blur(10px); }
+  .shop-ico { width: 56px; height: 56px; margin: 0 auto 8px; border-radius: 50%; background: var(--accent-soft);
+    display: flex; align-items: center; justify-content: center; }
+  .shop-ico svg { width: 28px; height: 28px; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .shop-name { font-size: 14px; font-weight: 600; }
+  .shop-price { font-size: 13px; color: var(--muted); margin: 4px 0 10px; display: flex; justify-content: center; align-items: center; gap: 5px; }
+  .shop-price svg { width: 14px; height: 14px; }
+  .shop-item button { width: 100%; border: 0; border-radius: 14px; padding: 9px; background: var(--track);
+    color: var(--muted); font: inherit; font-size: 13px; cursor: not-allowed; }
+
+  /* ---------- настройки ---------- */
+  .themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .theme-opt { border: 2px solid transparent; border-radius: 22px; padding: 8px; background: var(--surface);
+    color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; box-shadow: var(--shadow);
+    transition: transform .3s var(--ease), border-color .3s; }
+  .theme-opt:active { transform: scale(.94); }
+  .theme-opt.active { border-color: var(--accent); }
+  .mini { height: 70px; border-radius: 16px; position: relative; overflow: hidden; margin-bottom: 8px; }
+  .field { margin-bottom: 18px; }
+  .field label { display: block; font-size: 13px; color: var(--muted); margin: 0 4px 6px; }
+  .field input { width: 100%; padding: 14px 16px; border-radius: 18px; border: 0; background: var(--surface);
+    color: var(--ink); font: inherit; font-size: 16px; box-shadow: var(--shadow); outline: none; transition: box-shadow .3s; }
+  .field input:focus { box-shadow: 0 0 0 2px var(--accent); }
+  .glass .field:last-child { margin-bottom: 0; }
+  .reset { margin-top: 14px; width: 100%; padding: 14px; border-radius: 18px; border: 0; background: transparent;
+    color: var(--accent); font: inherit; cursor: pointer; }
+
+  /* ---------- нижнее меню ---------- */
+  .nav { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+    width: min(400px, calc(100% - 36px)); padding: 6px; border-radius: 30px;
+    background: var(--surface); backdrop-filter: blur(18px) saturate(1.4); box-shadow: var(--shadow);
+    display: grid; grid-template-columns: repeat(4, 1fr); z-index: 10; }
+  .nav-ind { position: absolute; top: 6px; bottom: 6px; border-radius: 24px; background: var(--ink);
+    transition: left .5s var(--ease), width .5s var(--ease); }
+  .nav button { position: relative; z-index: 1; border: 0; background: transparent; color: var(--muted);
+    font: inherit; font-size: 12px; padding: 9px 0 8px; cursor: pointer; display: flex; flex-direction: column;
+    align-items: center; gap: 3px; transition: color .4s; }
+  .nav button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8;
+    stroke-linecap: round; stroke-linejoin: round; transition: transform .5s var(--ease); }
+  .nav button.active { color: var(--bg); }
+  .nav button.active svg { transform: translateY(-2px) scale(1.08); }
+  .nav button:not(.active):hover svg { transform: translateY(-2px); }
+
+  /* ---------- тост ---------- */
+  .toast { position: fixed; left: 50%; bottom: 100px; transform: translate(-50%, 20px) scale(.95);
+    background: var(--ink); color: var(--bg); padding: 11px 18px; border-radius: 22px; font-size: 14px;
+    opacity: 0; transition: all .5s var(--ease); pointer-events: none; white-space: nowrap; box-shadow: var(--shadow); }
+  .toast.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body class="theme-tender">
+
+<div id="intro" aria-label="Приветствие">
+  <svg id="introRing" viewBox="0 0 120 120">
+    <circle class="bg" cx="60" cy="60" r="54" stroke-width="2.5"></circle>
+    <circle class="fg" cx="60" cy="60" r="54"></circle>
+    <circle class="moon" cx="60" cy="60" r="18"></circle>
+  </svg>
+  <div class="intro-text" id="introText"></div>
+  <div class="intro-sub">твой личный дневник цикла</div>
+</div>
+
+<div class="app">
+  <header class="rise">
+    <div class="title">Лунный <span>дневник</span></div>
+    <div class="date-pill" id="todayPill"></div>
+  </header>
+
+  <!-- ===== Сегодня ===== -->
+  <section class="view" id="view-today">
+    <div class="week rise d1" id="week"></div>
+
+    <div class="hero rise d2">
+      <div class="hero-label">месячные придут через</div>
+      <div class="ring-wrap">
+        <svg viewBox="0 0 240 240">
+          <defs>
+            <linearGradient id="grad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="var(--accent)"/>
+              <stop offset="100%" stop-color="var(--accent2)"/>
+            </linearGradient>
+          </defs>
+          <circle class="ring-track" cx="120" cy="120" r="104"/>
+          <circle class="ring-fg" id="ringFg" cx="120" cy="120" r="104" stroke-dasharray="653.45" stroke-dashoffset="653.45" transform="rotate(-90 120 120)"/>
+          <g class="ring-tip" id="ringTip" style="transform:rotate(0deg)">
+            <circle cx="120" cy="16" r="8" fill="var(--bg)" stroke="var(--accent)" stroke-width="3"/>
+          </g>
+        </svg>
+        <div class="ring-center">
+          <div class="big" id="daysLeft">—</div>
+          <div class="unit" id="daysLabel"></div>
+        </div>
+      </div>
+      <div class="chip"><span class="dot"></span>Вероятность забеременеть: <b id="prob">—</b></div>
+    </div>
+
+    <div class="actions rise d3">
+      <button class="action primary" id="markPeriod">
+        <svg viewBox="0 0 24 24"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5"/></svg>
+        Отметить месячные
+      </button>
+      <button class="action" id="symptoms">
+        <svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>
+        Симптомы
+      </button>
+      <button class="action" id="checkin">
+        <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="5"/><path d="M8 12.5l2.5 2.5L16 9.5"/></svg>
+        Чекин
+      </button>
+    </div>
+
+    <h2 class="rise d4">Календарь</h2>
+    <div class="glass rise d5">
+      <div class="month-head">
+        <button id="prevMonth" aria-label="Предыдущий месяц">‹</button>
+        <span id="monthTitle"></span>
+        <button id="nextMonth" aria-label="Следующий месяц">›</button>
+      </div>
+      <div class="month" id="weekdays"></div>
+      <div class="month" id="month"></div>
+      <div class="legend">
+        <span><i style="background:var(--accent)"></i>месячные</span>
+        <span><i style="border:1.5px dashed var(--accent)"></i>прогноз</span>
+        <span><i style="background:var(--accent2);border-radius:50%;width:6px;height:6px"></i>фертильно</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Советы ===== -->
+  <section class="view" id="view-tips" hidden>
+    <h2 class="rise">Советы на каждый день</h2>
+    <div class="tips">
+      <div class="tip rise d1">
+        <svg class="deco" viewBox="0 0 24 24"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8 5.8 21.3l2.4-7.4L2 9.4h7.6z"/></svg>
+        <h3>Нет прокладок под рукой?</h3>
+        <p>Временно подойдёт чистое полотенце или тампон. Главное — менять их вовремя и мыть руки.</p>
+      </div>
+      <div class="tip rise d2">
+        <svg class="deco" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/></svg>
+        <h3>Спроси гинеколога</h3>
+        <p>Если цикл короче 21 или длиннее 35 дней, или месячные идут дольше 7 дней — стоит обсудить с врачом.</p>
+      </div>
+      <div class="tip rise d3">
+        <svg class="deco" viewBox="0 0 24 24"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg>
+        <h3>Дезодорант или антиперспирант?</h3>
+        <p>Антиперспирант уменьшает потоотделение, поэтому его часто выбирают в дни месячных.</p>
+      </div>
+      <div class="tip rise d4">
+        <svg class="deco" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 1 9-9 7 7 0 0 1-7 7z"/></svg>
+        <h3>Вода и сон</h3>
+        <p>Вода, сон и умеренное движение помогают легче переносить болезненные дни.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Свидание ===== -->
+  <section class="view" id="view-game" hidden>
+    <h2 class="rise">Первый снег</h2>
+
+    <div class="stats rise d1">
+      <div class="balance" id="balanceBox">
+        <svg viewBox="0 0 24 24" fill="var(--accent)"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg>
+        <span id="balance">0</span>
+      </div>
+      <div class="warm">
+        <svg viewBox="0 0 24 24" fill="#ff8fb1"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>
+        Тепло <b id="warmVal">0</b>
+      </div>
+    </div>
+
+    <div class="story rise d2">
+      <div class="scene" id="scene">
+        <div class="lamp" style="left:-20px"></div>
+        <div class="lamp" style="right:-20px"></div>
+        <div class="posts"></div>
+        <div class="train"></div>
+        <div id="flakes"></div>
+        <div class="char L" id="charL"></div>
+        <div class="char R" id="charR"></div>
+        <div class="cat" id="cat"></div>
+        <div class="table">
+          <span class="cup c1"><i class="steam s1"></i><i class="steam s2"></i></span>
+          <span class="cup c2"><i class="steam s1"></i></span>
+        </div>
+        <div class="ground"></div>
+      </div>
+      <div class="progress"><i id="progBar"></i></div>
+      <div class="box" id="box">
+        <div class="loc-tag" id="locTag"></div>
+        <div class="speaker" id="speaker"></div>
+        <div class="text" id="storyText"></div>
+        <div class="choices" id="choices"></div>
+      </div>
+    </div>
+
+    <h2 class="rise d3">Магазин</h2>
+    <div class="shop rise d4" id="shop"></div>
+  </section>
+
+  <!-- ===== Настройки ===== -->
+  <section class="view" id="view-settings" hidden>
+    <h2 class="rise">Тема</h2>
+    <div class="themes rise d1" id="themes"></div>
+
+    <h2 class="rise d2">Данные цикла</h2>
+    <div class="glass rise d3">
+      <div class="field">
+        <label for="start">Первый день последних месячных</label>
+        <input type="date" id="start">
+      </div>
+      <div class="field">
+        <label for="cycle">Длина цикла, дней</label>
+        <input type="number" id="cycle" min="21" max="45">
+      </div>
+      <div class="field">
+        <label for="period">Длительность месячных, дней</label>
+        <input type="number" id="period" min="2" max="10">
+      </div>
+    </div>
+    <button class="reset" id="reset">Сбросить данные</button>
+  </section>
+</div>
+
+<nav class="nav">
+  <div class="nav-ind" id="navInd"></div>
+  <button data-view="view-today" class="active">
+    <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="5"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="12" cy="15" r="1.4" fill="currentColor"/></svg>
+    Сегодня
+  </button>
+  <button data-view="view-tips">
+    <svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 17v4M17 19h4"/></svg>
+    Советы
+  </button>
+  <button data-view="view-game">
+    <svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>
+    Свидание
+  </button>
+  <button data-view="view-settings">
+    <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+    Настройки
+  </button>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  // ---------- состояние ----------
+  const KEY = 'cycle-settings';
+  const DEFAULTS = { start: null, cycle: 28, period: 5, theme: 'tender' };
+  let s = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(KEY) || '{}'));
+  const saveState = () => localStorage.setItem(KEY, JSON.stringify(s));
+
+  // ---------- даты ----------
+  const DAY = 864e5;
+  const $ = sel => document.querySelector(sel);
+  const toDate = str => { const [y, m, d] = str.split('-').map(Number); return new Date(y, m - 1, d); };
+  const midnight = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const diffDays = (a, b) => Math.round((midnight(b) - midnight(a)) / DAY);
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const plural = n => {
+    const m10 = n % 10, m100 = n % 100;
+    if (m10 === 1 && m100 !== 11) return 'день';
+    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'дня';
+    return 'дней';
+  };
+
+  // ---------- расчёт цикла ----------
+  function cycleStartFor(d) {
+    if (!s.start) return null;
+    const st = toDate(s.start);
+    const diff = diffDays(st, d);
+    if (diff < 0) return null;
+    return addDays(st, Math.floor(diff / s.cycle) * s.cycle);
+  }
+  function isPeriodDay(d) {
+    const cs = cycleStartFor(d);
+    return !!cs && diffDays(cs, d) < s.period;
+  }
+  function isFertileDay(d) {
+    const cs = cycleStartFor(d);
+    if (!cs) return false;
+    const off = diffDays(cs, d);
+    return off >= s.cycle - 19 && off <= s.cycle - 13;
+  }
+  function cycleInfo(today) {
+    if (!s.start) return null;
+    const st = toDate(s.start);
+    const cs = cycleStartFor(today);
+    const next = cs ? addDays(cs, s.cycle) : st;
+    const days = diffDays(today, next);
+    let prob = 'низкая';
+    if (cs) {
+      const off = diffDays(cs, today);
+      const ov = s.cycle - 14;
+      if (off >= s.period) {
+        if (off >= ov - 2 && off <= ov + 1) prob = 'высокая';
+        else if (off >= ov - 5 && off < ov - 2) prob = 'средняя';
+      }
+    }
+    return { days, prob, progress: cs ? diffDays(cs, today) / s.cycle : 0 };
+  }
+
+  // ---------- отрисовка ----------
+  function dayEl(d, today, outside = false) {
+    const el = document.createElement('div');
+    el.className = 'dn';
+    el.textContent = d.getDate();
+    if (outside) el.classList.add('outside');
+    if (diffDays(today, d) === 0) el.classList.add('today');
+    if (isPeriodDay(d)) el.classList.add(d > today ? 'predicted' : 'period');
+    if (isFertileDay(d)) el.classList.add('fertile');
+    return el;
+  }
+
+  function renderWeek(today) {
+    const w = $('#week');
+    w.innerHTML = '';
+    const labels = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+    const sun = addDays(today, -today.getDay());
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(sun, i);
+      const col = document.createElement('div');
+      col.className = 'wcol';
+      const lab = document.createElement('div');
+      lab.className = 'wd';
+      const isToday = diffDays(today, d) === 0;
+      lab.textContent = labels[i];
+      if (isToday) lab.classList.add('wtoday');
+      col.append(lab, dayEl(d, today));
+      w.append(col);
+    }
+  }
+
+  function renderWeekdays() {
+    const g = $('#weekdays');
+    g.innerHTML = '';
+    ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'].forEach(x => {
+      const e = document.createElement('div');
+      e.className = 'wd';
+      e.textContent = x;
+      g.append(e);
+    });
+  }
+
+  let viewMonth = null;
+  let monthDir = 1;
+  function renderMonth(today, animate = false) {
+    if (!viewMonth) viewMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+    $('#monthTitle').textContent = viewMonth.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
+    const g = $('#month');
+    g.innerHTML = '';
+    const y = viewMonth.getFullYear(), m = viewMonth.getMonth();
+    for (let i = 0; i < viewMonth.getDay(); i++) g.append(document.createElement('div'));
+    const n = new Date(y, m + 1, 0).getDate();
+    for (let i = 1; i <= n; i++) g.append(dayEl(new Date(y, m, i), today));
+    if (animate) {
+      g.style.setProperty('--dir', (monthDir * 30) + 'px');
+      g.classList.remove('flip'); void g.offsetWidth; g.classList.add('flip');
+    }
+  }
+
+  function setRing(progress) {
+    const C = 2 * Math.PI * 104;
+    const p = Math.min(1, Math.max(0, progress));
+    $('#ringFg').style.strokeDashoffset = C * (1 - p);
+    $('#ringTip').style.transform = `rotate(${p * 360}deg)`;
+    $('#ringTip').style.transformOrigin = '120px 120px';
+  }
+
+  function countUp(el, to) {
+    const from = +el.dataset.v || 0;
+    el.dataset.v = to;
+    const start = performance.now(), dur = 1200;
+    const step = now => {
+      const k = Math.min(1, (now - start) / dur);
+      const e = 1 - Math.pow(1 - k, 3);
+      el.textContent = Math.round(from + (to - from) * e);
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  function renderHero(today) {
+    const info = cycleInfo(today);
+    if (!info) {
+      $('#daysLeft').textContent = '—';
+      $('#daysLabel').textContent = 'отметь первый день';
+      $('#prob').textContent = '—';
+      setRing(0);
+      return;
+    }
+    countUp($('#daysLeft'), info.days);
+    $('#daysLabel').textContent = plural(info.days);
+    $('#prob').textContent = info.prob;
+    setRing(info.progress);
+  }
+
+  function renderSettings() {
+    const box = $('#themes');
+    box.innerHTML = '';
+    [
+      { id: 'black', name: 'Чёрная', bg: '#141016', card: '#3d2a38', bar: '#ff6b98' },
+      { id: 'white', name: 'Белая', bg: '#fbfaf8', card: '#e8e4de', bar: '#1d1b19' },
+      { id: 'tender', name: 'Нежная', bg: '#fbeef4', card: '#f9c9d9', bar: '#e0557e' },
+    ].forEach(t => {
+      const b = document.createElement('button');
+      b.className = 'theme-opt' + (s.theme === t.id ? ' active' : '');
+      b.innerHTML = `<div class="mini" style="background:${t.bg}">
+        <div style="position:absolute;left:10px;right:30px;top:12px;height:10px;border-radius:6px;background:${t.bar}"></div>
+        <div style="position:absolute;left:10px;top:32px;width:44px;height:26px;border-radius:10px;background:${t.card}"></div>
+      </div>${t.name}`;
+      b.onclick = () => { s.theme = t.id; saveState(); applyAll(); };
+      box.append(b);
+    });
+    $('#start').value = s.start || '';
+    $('#cycle').value = s.cycle;
+    $('#period').value = s.period;
+  }
+
+  function moveNavIndicator() {
+    const btns = [...document.querySelectorAll('.nav button')];
+    const idx = btns.findIndex(b => b.classList.contains('active'));
+    const ind = $('#navInd');
+    const w = btns[0].offsetWidth;
+    ind.style.width = w + 'px';
+    ind.style.left = (6 + idx * w) + 'px';
+  }
+
+  function applyAll(animateMonth = false) {
+    document.body.className = 'theme-' + s.theme;
+    document.querySelector('meta[name="theme-color"]').content =
+      s.theme === 'black' ? '#141016' : s.theme === 'white' ? '#fbfaf8' : '#f7d9e5';
+    const today = midnight(new Date());
+    $('#todayPill').textContent = today.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+    renderWeek(today);
+    renderWeekdays();
+    renderHero(today);
+    renderMonth(today, animateMonth);
+    renderSettings();
+    moveNavIndicator();
+  }
+
+  // ---------- эффекты ----------
+  function ripple(e) {
+    const b = e.currentTarget;
+    const r = document.createElement('span');
+    const rect = b.getBoundingClientRect();
+    const size = Math.max(rect.width, rect.height);
+    r.className = 'ripple';
+    r.style.width = r.style.height = size + 'px';
+    r.style.left = (e.clientX - rect.left - size / 2) + 'px';
+    r.style.top = (e.clientY - rect.top - size / 2) + 'px';
+    b.append(r);
+    setTimeout(() => r.remove(), 650);
+  }
+  document.querySelectorAll('.action').forEach(b => b.addEventListener('pointerdown', ripple));
+
+  // ---------- действия ----------
+  function toast(text) {
+    const t = $('#toast');
+    t.textContent = text;
+    t.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => t.classList.remove('show'), 1800);
+  }
+
+  $('#markPeriod').onclick = () => {
+    s.start = iso(midnight(new Date()));
+    saveState();
+    applyAll();
+    toast('Записано: месячные начались сегодня');
+  };
+  $('#symptoms').onclick = () => toast('Симптомы — скоро');
+  $('#checkin').onclick = () => toast('Чекин — скоро');
+
+  $('#prevMonth').onclick = () => { monthDir = -1; viewMonth = new Date(viewMonth.getFullYear(), viewMonth.getMonth() - 1, 1); applyAll(true); };
+  $('#nextMonth').onclick = () => { monthDir = 1; viewMonth = new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 1); applyAll(true); };
+
+  $('#start').onchange = e => { s.start = e.target.value || null; saveState(); applyAll(); };
+  $('#cycle').onchange = e => { s.cycle = Math.min(45, Math.max(21, +e.target.value || 28)); saveState(); applyAll(); };
+  $('#period').onchange = e => { s.period = Math.min(10, Math.max(2, +e.target.value || 5)); saveState(); applyAll(); };
+  $('#reset').onclick = () => {
+    if (!confirm('Сбросить данные цикла?')) return;
+    s = Object.assign({}, DEFAULTS, { theme: s.theme });
+    saveState(); applyAll();
+  };
+
+  // ---------- нижнее меню ----------
+  document.querySelectorAll('.nav button').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('.view').forEach(v => {
+        if (v.id === btn.dataset.view) {
+          v.hidden = false;
+          v.querySelectorAll('.rise').forEach(el => { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; });
+        } else v.hidden = true;
+      });
+      moveNavIndicator();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+  });
+  window.addEventListener('resize', moveNavIndicator);
+
+  // ---------- капельки ----------
+  const DROPS_KEY = 'cycle-drops';
+  let drops = +localStorage.getItem(DROPS_KEY) || 0;
+  const DROP_ICON = '<svg viewBox="0 0 24 24" fill="var(--accent)"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg>';
+  const SHOP = [
+    { name: 'Искорки', price: 50, svg: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>' },
+    { name: 'Корона', price: 120, svg: '<path d="M4 17l-1-9 5 4 4-6 4 6 5-4-1 9z"/>' },
+    { name: 'Бантик', price: 80, svg: '<path d="M12 12L4 7v10zM12 12l8-5v10z"/>' },
+    { name: 'Звёзды', price: 200, svg: '<path d="M12 4v4M12 16v4M4 12h4M16 12h4"/><circle cx="12" cy="12" r="2"/>' },
+  ];
+
+  function renderShop() {
+    const box = $('#shop');
+    box.innerHTML = '';
+    SHOP.forEach(it => {
+      const c = document.createElement('div');
+      c.className = 'shop-item';
+      c.innerHTML = `
+        <div class="shop-ico"><svg viewBox="0 0 24 24">${it.svg}</svg></div>
+        <div class="shop-name">${it.name}</div>
+        <div class="shop-price">${DROP_ICON}${it.price}</div>
+        <button disabled>Скоро</button>`;
+      box.append(c);
+    });
+  }
+
+  function addDrops(n) {
+    drops += n;
+    localStorage.setItem(DROPS_KEY, drops);
+    $('#balance').textContent = drops;
+    const box = $('#balanceBox');
+    box.classList.remove('bump'); void box.offsetWidth; box.classList.add('bump');
+  }
+
+  // ---------- персонажи (SVG с суставами) ----------
+  const LOOK = {
+    L: { name: 'Мира', coat: '#e0557e', pants: '#4a2338', shoe: '#3a1f2e', skin: '#f1c4a6', hair: '#5a2a3e', long: true },
+    R: { name: 'Тимур', coat: '#2e3a6b', pants: '#1e2440', shoe: '#141414', skin: '#e8b996', hair: '#23202b', long: false },
+  };
+  function figure(p) {
+    const back = p.long ? `<path d="M41 80 Q37 130 33 152 Q56 140 65 142 Q92 140 97 152 Q93 130 89 80 Z" fill="${p.hair}"/>` : '';
+    const top = p.long
+      ? `<path d="M42 76 Q41 50 66 51 Q90 51 88 76 Q80 62 66 62 Q52 62 42 76 Z" fill="${p.hair}"/>`
+      : `<path d="M43 70 Q45 46 66 47 Q88 47 88 70 Q80 58 66 58 Q52 58 43 70 Z" fill="${p.hair}"/>`;
+    const scarf = p.long
+      ? `<path d="M46 118 Q65 128 84 118 L86 132 Q65 142 44 132 Z" fill="#fbe2a0"/>`
+      : `<path d="M58 118 L65 134 L72 118" fill="#f1ece4"/>`;
+    const cheeks = p.long
+      ? `<circle cx="58" cy="89" r="3.2" fill="#ff8fb1" opacity=".55"/><circle cx="72" cy="89" r="3.2" fill="#ff8fb1" opacity=".55"/>`
+      : '';
+    return `<svg viewBox="0 0 130 240">
+      <g class="bob">
+        <g class="leg leg-l"><path d="M56 184 L54 232" stroke="${p.pants}" stroke-width="13" stroke-linecap="round"/><ellipse cx="50" cy="236" rx="10" ry="5" fill="${p.shoe}"/></g>
+        <g class="leg leg-r"><path d="M74 184 L76 232" stroke="${p.pants}" stroke-width="13" stroke-linecap="round"/><ellipse cx="80" cy="236" rx="10" ry="5" fill="${p.shoe}"/></g>
+        ${back}
+        <path d="M42 116 Q65 108 88 116 L92 190 Q65 196 38 190 Z" fill="${p.coat}"/>
+        ${scarf}
+        <g class="arm arm-l"><path d="M44 122 L36 186" stroke="${p.coat}" stroke-width="14" stroke-linecap="round"/><circle cx="36" cy="192" r="7" fill="${p.skin}"/></g>
+        <g class="arm arm-r"><path d="M86 122 L94 186" stroke="${p.coat}" stroke-width="14" stroke-linecap="round"/><circle cx="94" cy="192" r="7" fill="${p.skin}"/></g>
+        <g class="head">
+          <rect x="58" y="98" width="14" height="18" fill="${p.skin}"/>
+          <ellipse cx="65" cy="78" rx="23" ry="25" fill="${p.skin}"/>
+          ${top}
+          <circle cx="57" cy="81" r="2.3" fill="#2b1d26"/><circle cx="73" cy="81" r="2.3" fill="#2b1d26"/>
+          ${cheeks}
+          <path d="M59 91 Q65 96 71 91" stroke="#b5485f" stroke-width="2" fill="none" stroke-linecap="round"/>
+        </g>
+      </g>
+    </svg>`;
+  }
+  const CAT_SVG = `<svg viewBox="0 0 90 60">
+    <path class="tail" d="M70 44 Q92 40 84 20" stroke="#f0a04b" stroke-width="7" fill="none" stroke-linecap="round"/>
+    <ellipse cx="44" cy="44" rx="28" ry="13" fill="#f0a04b"/>
+    <path d="M30 40 Q44 30 60 40" stroke="#d9833a" stroke-width="2" fill="none"/>
+    <g class="cat-head">
+      <path d="M12 26 L14 10 L24 21Z" fill="#f0a04b"/>
+      <path d="M32 26 L34 10 L23 21Z" fill="#f0a04b"/>
+      <circle cx="22" cy="34" r="13" fill="#f0a04b"/>
+      <circle cx="17" cy="33" r="2" fill="#2b1d26"/><circle cx="27" cy="33" r="2" fill="#2b1d26"/>
+      <ellipse cx="22" cy="39" rx="2" ry="1.3" fill="#e0557e"/>
+    </g>
+  </svg>`;
+  $('#charL').innerHTML = figure(LOOK.L);
+  $('#charR').innerHTML = figure(LOOK.R);
+  $('#cat').innerHTML = CAT_SVG;
+
+  // позы по шагам сюжета: sit — сидят, walk hold — идут за руки, hold — стоят за руки и т.д.
+  const POSE = {
+    cafe1: 'sit', cafe2: 'sit', cafe3: 'sit',
+    walk1: 'walk hold',
+    cat1: 'crouch cat-on',
+    cat2: 'crouch cat-on eat',
+    bridge1: 'hold passing', bridge2: 'hold passing',
+    door1: 'wave',
+  };
+  for (let i = 0; i < 26; i++) {
+    const f = document.createElement('div');
+    f.className = 'flake';
+    f.style.left = Math.random() * 100 + '%';
+    f.style.width = f.style.height = (2 + Math.random() * 4) + 'px';
+    f.style.animationDuration = (6 + Math.random() * 7) + 's';
+    f.style.animationDelay = -(Math.random() * 10) + 's';
+    $('#flakes').append(f);
+  }
+
+  // ---------- сюжет ----------
+  // Каждый выбор — это шаг: даёт капельки (d) и тепло (w) в отношениях.
+  const STORY = {
+    cafe1: { loc: 'cafe', place: 'Кафе «Тёплая чашка», 19:10', speaker: 'Мира',
+      text: 'Прости, что опоздала. Ты давно ждёшь? Я видела тебя через стекло и подумала, что ты выглядишь как человек, который заказал два какао на всякий случай.',
+      choices: [
+        { t: 'Нет, я только пришёл. Какао ещё горячее, садись.', d: 3, w: 1, next: 'cafe2' },
+        { t: 'Ждал долго, но мне было чем заняться: считал, сколько людей прошло мимо с зонтиками.', d: 4, w: 1, next: 'cafe2' },
+        { t: 'Ровно десять минут и три печеньки. Записал в дневник.', d: 2, w: 0, next: 'cafe2' },
+      ] },
+    cafe2: { loc: 'cafe', place: 'Кафе «Тёплая чашка»', speaker: 'Тимур',
+      text: 'Я выбрал это место, потому что окна здесь всегда светятся жёлтым. Расскажи, что ты любишь делать зимой, когда все уже сидят по домам?',
+      choices: [
+        { t: 'Гулять по пустому городу. Снег глушит все звуки.', d: 3, w: 2, next: 'cafe3' },
+        { t: 'Читать под пледом и не отвечать на сообщения.', d: 3, w: 1, next: 'cafe3' },
+        { t: 'Ходить в кино на самые странные фильмы.', d: 2, w: 1, next: 'cafe3' },
+      ] },
+    cafe3: { loc: 'cafe', place: 'Кафе «Тёплая чашка»', speaker: 'Мира',
+      text: 'Смотри, на улице пошёл снег. Пойдём? Я знаю набережную, где фонари горят особенно жёлтым, почти как здесь.',
+      choices: [
+        { t: 'Пойдём. Если не против, возьму тебя под руку.', d: 4, w: 2, next: 'walk1' },
+        { t: 'Давай, но сначала допьём какао.', d: 2, w: 1, next: 'walk1' },
+      ] },
+
+    walk1: { loc: 'embankment', place: 'Набережная, снег', speaker: '',
+      text: 'Набережная почти пустая. Снег ложится на перила, шаги звучат глухо, а где-то внизу тихо шуршит река, которая ещё не замёрзла.',
+      choices: [
+        { t: 'Заметить, что под лавкой кто-то сидит и смотрит на вас.', d: 4, w: 1, next: 'cat1' },
+        { t: 'Снять свой шарф и молча накинуть на плечи Мире.', d: 3, w: 2, next: 'scarf1' },
+      ] },
+    cat1: { loc: 'embankment', place: 'Набережная, лавка', speaker: 'Тимур',
+      text: 'Смотри, под лавкой кто-то сидит. Маленький, мокрый, но очень серьёзный. Кажется, он оценивает нас.',
+      choices: [
+        { t: 'Присесть на корточки и протянуть ладонь.', d: 5, w: 2, next: 'cat2' },
+        { t: 'Позвать Миру и пусть решит сама.', d: 3, w: 1, next: 'cat2' },
+      ] },
+    cat2: { loc: 'embankment', place: 'Набережная, лавка', speaker: 'Мира',
+      text: 'Он уже ест печенье из твоего кармана. Предатель. Может, назовём его Фонарик? Он рыжий, как этот свет.',
+      choices: [
+        { t: 'Смеяться вместе и решить, что Фонарик теперь наш общий.', d: 4, w: 2, next: 'bridge1' },
+        { t: 'Предложить отнести его к ветеринару, если он простыл.', d: 3, w: 1, next: 'bridge1' },
+      ] },
+    scarf1: { loc: 'embankment', place: 'Набережная, снег', speaker: 'Тимур',
+      text: 'Держи. Ты уже пять минут делаешь вид, что тебе не холодно, и это очень плохо получается.',
+      choices: [
+        { t: 'Взять шарф, уткнуться в него носом и не спорить.', d: 3, w: 2, next: 'bridge1' },
+        { t: 'Сказать, что этот шарф тебе идёт больше, чем ему.', d: 4, w: 1, next: 'bridge1' },
+      ] },
+
+    bridge1: { loc: 'bridge', place: 'Пешеходный мост, гирлянды', speaker: 'Мира',
+      text: 'Здесь говорят, что если загадать желание, когда под мостом проходит поезд, оно сбудется. Ты в такое веришь?',
+      choices: [
+        { t: 'Верю, особенно сегодня.', d: 4, w: 2, next: 'bridge2' },
+        { t: 'Нет, но загадаю вместе с тобой, на всякий случай.', d: 4, w: 2, next: 'bridge2' },
+        { t: 'Не верю, зато люблю такие места, где время как будто замедляется.', d: 2, w: 0, next: 'bridge2' },
+      ] },
+    bridge2: { loc: 'bridge', place: 'Пешеходный мост', speaker: 'Тимур',
+      text: 'Если бы ты могла загадать одну вещь на этот вечер, какой она была бы?',
+      choices: [
+        { t: 'Чтобы он не заканчивался как можно дольше.', d: 5, w: 2, next: 'door1' },
+        { t: 'Чтобы мы оба ничего не испортили.', d: 3, w: 1, next: 'door1' },
+        { t: 'Чтобы было о чём вспомнить через год.', d: 4, w: 1, next: 'door1' },
+      ] },
+
+    door1: { loc: 'door', place: 'Подъезд, поздний вечер', speaker: 'Мира',
+      text: 'Вечер заканчивается у подъезда. Фонарь мигает, снежинки тают на ресницах. Спасибо за сегодня. Напишешь, когда доберёшься?',
+      choices: [
+        { t: 'Напишу, как только открою дверь. Обещаю.', d: 5, w: 2, next: 'end' },
+        { t: 'Ещё минутку постоим. Я не готов уходить.', d: 4, w: 2, next: 'end' },
+      ] },
+  };
+  const LOC_NAMES = { cafe: 'Кафе', embankment: 'Набережная', bridge: 'Мост', door: 'Подъезд' };
+
+  const run = { node: null, warm: 0, earned: 0, steps: 0 };
+  let timer = null, fullText = '', typeDone = null;
+
+  function setWarm() { $('#warmVal').textContent = run.warm; }
+
+  function typeOut(text, done) {
+    clearInterval(timer);
+    fullText = text; typeDone = done;
+    const el = $('#storyText');
+    let i = 0;
+    el.innerHTML = '<span class="cursor"></span>';
+    timer = setInterval(() => {
+      i++;
+      el.innerHTML = escapeHtml(text.slice(0, i)) + '<span class="cursor"></span>';
+      if (i >= text.length) {
+        clearInterval(timer); timer = null;
+        el.innerHTML = escapeHtml(text);
+        done && done();
+      }
+    }, 24);
+  }
+  function finishTyping() {
+    if (!timer) return false;
+    clearInterval(timer); timer = null;
+    $('#storyText').innerHTML = escapeHtml(fullText);
+    typeDone && typeDone();
+    return true;
+  }
+  const escapeHtml = t => t.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function setScene(loc, pose = '') {
+    const sc = $('#scene');
+    sc.className = 'scene ' + loc + (pose ? ' ' + pose : '');
+  }
+
+  function showNode(id) {
+    const n = STORY[id];
+    run.node = id;
+    run.steps++;
+    $('#progBar').style.width = Math.min(100, run.steps / 9 * 100) + '%';
+    setScene(n.loc, POSE[id]);
+    $('#locTag').textContent = n.place;
+    $('#speaker').textContent = n.speaker;
+    $('#charL').classList.toggle('on', n.speaker === 'Мира');
+    $('#charR').classList.toggle('on', n.speaker === 'Тимур');
+    $('#choices').innerHTML = '';
+    typeOut(n.text, () => renderChoices(n.choices));
+  }
+
+  function renderChoices(list) {
+    const box = $('#choices');
+    box.innerHTML = '';
+    list.forEach((c, i) => {
+      const b = document.createElement('button');
+      b.className = 'choice';
+      b.style.animationDelay = (i * 0.09) + 's';
+      b.innerHTML = `<span class="rew">+${c.d}</span>${escapeHtml(c.t)}`;
+      b.onclick = e => {
+        e.stopPropagation();
+        run.warm += c.w;
+        run.earned += c.d;
+        setWarm();
+        addDrops(c.d);
+        gain(c.d, e);
+        if (STORY[c.next]) showNode(c.next); else endStory();
+      };
+      box.append(b);
+    });
+  }
+
+  function gain(n, e) {
+    const g = document.createElement('div');
+    g.className = 'gain';
+    g.textContent = '+' + n;
+    $('#scene').append(g);
+    setTimeout(() => g.remove(), 1100);
+  }
+
+  function endStory() {
+    setScene('door');
+    $('#locTag').textContent = 'Конец вечера';
+    $('#speaker').textContent = '';
+    $('#charL').classList.remove('on');
+    $('#charR').classList.remove('on');
+    let title;
+    if (run.warm >= 12) title = 'Тёплый финал: вы оба хотите встретиться снова';
+    else if (run.warm >= 7) title = 'Хороший вечер: несколько смешных моментов и тихих разговоров';
+    else title = 'Тихая встреча: иногда и это хорошо';
+    typeOut(`${title}. За шаги в этом вечере ты заработала ${run.earned} капелек, тепло — ${run.warm}.`, () => {
+      $('#choices').innerHTML = '';
+      const b = document.createElement('button');
+      b.className = 'restart';
+      b.textContent = 'Пройти вечер заново';
+      b.onclick = startStory;
+      $('#choices').append(b);
+    });
+  }
+
+  function startStory() {
+    run.warm = 0; run.earned = 0; run.steps = 0;
+    setWarm();
+    $('#choices').innerHTML = '';
+    showNode('cafe1');
+  }
+
+  // Текст можно дотянуть до конца одним касанием по коробке
+  $('#box').addEventListener('click', e => {
+    if (e.target.closest('.choice') || e.target.closest('.restart')) return;
+    finishTyping();
+  });
+
+  renderShop();
+  $('#balance').textContent = drops;
+  startStory();
+
+  // ---------- приветствие ----------
+  (function intro() {
+    const text = 'Привет Кристин##кк';
+    const box = $('#introText');
+    [...text].forEach((ch, i) => {
+      const sp = document.createElement('span');
+      sp.className = 'ch';
+      sp.textContent = ch === ' ' ? '\u00a0' : ch;
+      sp.style.animationDelay = (0.6 + i * 0.07) + 's';
+      box.append(sp);
+    });
+    const el = $('#intro');
+    const close = () => {
+      if (el.classList.contains('gone')) return;
+      el.classList.add('gone');
+      setTimeout(() => el.remove(), 1000);
+    };
+    el.onclick = close;
+    setTimeout(close, 0.6 * 1000 + text.length * 70 + 2200);
+  })();
+
+  applyAll();
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const info = cycleInfo(midnight(new Date()));
+    if (info) setRing(info.progress);
+  }));
+</script>
+</body>
+</html>
